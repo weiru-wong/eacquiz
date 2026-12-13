@@ -436,7 +436,7 @@
     };
 
     // -----------------------------------------------------------------------
-    // 3. Google Apps Script Template
+    // 3. Google Apps Script Template (Supports multiple responses per student)
     // -----------------------------------------------------------------------
     const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -464,7 +464,9 @@
 
     var newRows = [];
     rows.forEach(function(r) {
-      var key = r.sessionCode + "_" + r.studentId + "_" + r.questionNumber;
+      var key = r.responseId
+        ? (r.sessionCode + "_" + r.responseId)
+        : (r.sessionCode + "_" + r.studentId + "_" + r.questionNumber);
       var rowData = [
         r.timestamp, r.sessionCode, r.studentId, r.studentName,
         r.questionNumber, r.questionPrompt, r.response, r.isCorrect, r.pointsEarned, key
@@ -536,6 +538,13 @@
       localStorage.setItem(`classpulse_submitted_${code}`, JSON.stringify(map));
     }
 
+    function getStudentAnswers(questionId) {
+      const raw = state.submittedByQuestion[questionId];
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === "string" && raw.trim()) return [raw];
+      return [];
+    }
+
     function isAnswerCorrect(question, value) {
       if (!question || !question.correctAnswer) return false;
       return String(value || "").trim().toLowerCase() === String(question.correctAnswer).trim().toLowerCase();
@@ -546,6 +555,8 @@
       state.sessionData.questions.forEach((q) => (qMap[q.id] = q));
 
       const byStudent = {};
+      const creditedByStudent = {};
+
       state.responses.forEach((r) => {
         if (!byStudent[r.studentId]) {
           byStudent[r.studentId] = {
@@ -556,6 +567,7 @@
             totalAnswered: 0,
             lastTime: 0
           };
+          creditedByStudent[r.studentId] = new Set();
         }
         const entry = byStudent[r.studentId];
         entry.studentName = r.studentName || entry.studentName;
@@ -563,7 +575,9 @@
         entry.lastTime = Math.max(entry.lastTime, r.timestamp || 0);
 
         const q = qMap[r.questionId];
-        if (q && isAnswerCorrect(q, r.value)) {
+        // Award points at most once per student per question even with multiple submissions
+        if (q && isAnswerCorrect(q, r.value) && !creditedByStudent[r.studentId].has(r.questionId)) {
+          creditedByStudent[r.studentId].add(r.questionId);
           entry.score += Number(q.points || 100);
           entry.correctCount += 1;
         }
@@ -833,7 +847,7 @@
       container.innerHTML = bannerHtml + `<div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 py-8">` +
         entries.map(([key, count], idx) => {
           const ratio = max === min ? 0.5 : (count - min) / (max - min);
-          const size = Math.round(18 + ratio * 46); // Scales from 18px to 64px
+          const size = Math.round(18 + ratio * 46);
           const label = displayLabel[key];
           const ok = isAnswerCorrect(q, label);
 
@@ -933,7 +947,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. Student Mode (One-time locked submission + Reveal + Rank)
+    // 6. Student Mode (MCQ locked to 1 response; Text & Word Cloud allow multiple)
     // -----------------------------------------------------------------------
     async function joinAsStudent(code, name) {
       const cleanCode = code.trim();
@@ -1006,7 +1020,8 @@
 
       const inputArea = $("studentInputArea");
       const statusArea = $("studentStatusArea");
-      const myAnswer = state.submittedByQuestion[q.id];
+      const myAnswers = getStudentAnswers(q.id);
+      const hasAnswered = myAnswers.length > 0;
 
       // PHASE 3: LEADERBOARD
       if (phase === "leaderboard") {
@@ -1038,21 +1053,25 @@
       // PHASE 2: REVEAL ANSWER
       if (phase === "reveal") {
         inputArea.innerHTML = "";
-        const correct = myAnswer && isAnswerCorrect(q, myAnswer);
+        const anyCorrect = myAnswers.some((ans) => isAnswerCorrect(q, ans));
+        const submittedText = myAnswers.map((a) => `"${escapeHtml(a)}"`).join(", ");
+
         if (!q.correctAnswer) {
           statusArea.className = "mt-4 p-5 rounded-xl text-center bg-slate-100 text-slate-800 border border-slate-200";
-          statusArea.innerHTML = `<div class="font-bold">Voting closed for this question.</div>`;
-        } else if (correct) {
+          statusArea.innerHTML = `
+            <div class="font-bold">Voting closed for this question.</div>
+            ${hasAnswered ? `<div class="text-xs text-slate-500 mt-1">Your submission${myAnswers.length > 1 ? "s" : ""}: ${submittedText}</div>` : ""}`;
+        } else if (anyCorrect) {
           statusArea.className = "mt-4 p-5 rounded-xl text-center bg-emerald-50 text-emerald-900 border border-emerald-300";
           statusArea.innerHTML = `
             <div class="text-3xl mb-1">🎉</div>
             <div class="font-extrabold text-lg text-emerald-700">Correct! +${q.points || 100} pts</div>
-            <div class="text-xs text-emerald-800 mt-1">Your answer: "${escapeHtml(myAnswer)}"</div>`;
+            <div class="text-xs text-emerald-800 mt-1">Your answer${myAnswers.length > 1 ? "s" : ""}: ${submittedText}</div>`;
         } else {
           statusArea.className = "mt-4 p-5 rounded-xl text-center bg-rose-50 text-rose-900 border border-rose-200";
           statusArea.innerHTML = `
-            <div class="font-extrabold text-lg text-rose-700">${myAnswer ? "Not quite!" : "Time's up!"}</div>
-            ${myAnswer ? `<div class="text-xs text-rose-700 mt-1">Your answer: "${escapeHtml(myAnswer)}"</div>` : ""}
+            <div class="font-extrabold text-lg text-rose-700">${hasAnswered ? "Not quite!" : "Time's up!"}</div>
+            ${hasAnswered ? `<div class="text-xs text-rose-700 mt-1">Your answer${myAnswers.length > 1 ? "s" : ""}: ${submittedText}</div>` : ""}
             <div class="mt-3 p-2.5 rounded-lg bg-white border border-emerald-200 text-emerald-800 text-sm font-bold">
               Correct Answer: ${escapeHtml(q.correctAnswer)}
             </div>`;
@@ -1061,19 +1080,19 @@
       }
 
       // PHASE 1: VOTING
-      if (myAnswer) {
-        inputArea.innerHTML = "";
-        statusArea.className = "mt-4 p-5 rounded-xl text-center text-sm font-medium bg-indigo-50 text-indigo-900 border border-indigo-200";
-        statusArea.innerHTML = `
-          <div class="font-bold text-base mb-1">Answer Locked In!</div>
-          <div class="text-xs text-indigo-700">Your answer: "${escapeHtml(myAnswer)}"</div>
-          <div class="text-xs text-slate-500 mt-2">Waiting for the presenter to reveal the results...</div>`;
-        return;
-      }
-
-      statusArea.className = "hidden";
-
       if (q.type === "mcq") {
+        // Multiple Choice: strictly 1 submission, then lock
+        if (hasAnswered) {
+          inputArea.innerHTML = "";
+          statusArea.className = "mt-4 p-5 rounded-xl text-center text-sm font-medium bg-indigo-50 text-indigo-900 border border-indigo-200";
+          statusArea.innerHTML = `
+            <div class="font-bold text-base mb-1">Answer Locked In!</div>
+            <div class="text-xs text-indigo-700">Your answer: "${escapeHtml(myAnswers[0])}"</div>
+            <div class="text-xs text-slate-500 mt-2">Waiting for the presenter to reveal the results...</div>`;
+          return;
+        }
+
+        statusArea.className = "hidden";
         inputArea.innerHTML = q.options.map((opt) => `
           <button data-opt="${escapeHtml(opt)}" class="w-full text-left px-4 py-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-600 hover:bg-indigo-50 font-semibold text-slate-800 transition cursor-pointer">
             ${escapeHtml(opt)}
@@ -1082,22 +1101,55 @@
           btn.onclick = () => submitStudentResponse(q, activeIndex, btn.dataset.opt);
         });
       } else {
+        // Short Answer & Word Cloud: allow multiple submissions while voting is open
         const placeholder = q.type === "wordcloud" ? "Type 1–2 words..." : "Type your answer...";
         inputArea.innerHTML = `
           <input id="shortAnswerInput" type="text" maxlength="100" placeholder="${placeholder}"
             class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
-          <button id="submitTextBtn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">Submit Answer</button>`;
-        $("submitTextBtn").onclick = () => {
-          const val = $("shortAnswerInput").value.trim();
-          if (val) submitStudentResponse(q, activeIndex, val);
+          <button id="submitTextBtn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">
+            ${hasAnswered ? "Submit Another Response" : "Submit Answer"}
+          </button>`;
+
+        const handleTextSubmit = () => {
+          const inputEl = $("shortAnswerInput");
+          const val = inputEl.value.trim();
+          if (val) {
+            submitStudentResponse(q, activeIndex, val);
+          }
         };
+
+        $("submitTextBtn").onclick = handleTextSubmit;
+        $("shortAnswerInput").onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleTextSubmit();
+          }
+        };
+
+        if (hasAnswered) {
+          statusArea.className = "mt-5 p-4 rounded-xl text-left bg-indigo-50/70 border border-indigo-200";
+          statusArea.innerHTML = `
+            <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-2">
+              Your Submitted Responses (${myAnswers.length}) — You can submit more!
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${myAnswers.map((ans) => `<span class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-xs font-semibold text-slate-800">${escapeHtml(ans)}</span>`).join("")}
+            </div>`;
+        } else {
+          statusArea.className = "hidden";
+        }
       }
     }
 
     async function submitStudentResponse(q, qIndex, value) {
-      if (state.submittedByQuestion[q.id]) return;
+      const existing = getStudentAnswers(q.id);
+      // Block multiple submissions only for Multiple Choice
+      if (q.type === "mcq" && existing.length > 0) return;
 
-      const docId = `${q.id}_${state.studentId}`;
+      const docId = q.type === "mcq"
+        ? `${q.id}_${state.studentId}`
+        : `${q.id}_${state.studentId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
       const payload = {
         questionId: q.id,
         questionIndex: qIndex,
@@ -1107,9 +1159,13 @@
         timestamp: Date.now()
       };
 
-      state.submittedByQuestion[q.id] = value;
+      state.submittedByQuestion[q.id] = [...existing, value];
       saveSubmittedMap(state.sessionCode, state.submittedByQuestion);
       renderStudentSlide();
+
+      // Re-focus input for fast multi-entry on text/wordcloud
+      const inputEl = $("shortAnswerInput");
+      if (inputEl) inputEl.focus();
 
       if (db && state.sessionCode) {
         await authReady;
@@ -1126,7 +1182,6 @@
         "Arjun Kumar", "Nurul Izzah", "Jason Lim", "Siti Aisyah", "Kevin Chong",
         "Farah Nadia", "Liam O'Connor"
       ];
-      // Weighted pool so word cloud clearly shows different font sizes
       const wcPool = [
         "Data", "Data", "Data", "Data",
         "AI", "AI", "AI",
@@ -1184,6 +1239,7 @@
         const qInfo = qMap[r.questionId] || { num: (r.questionIndex ?? 0) + 1, prompt: r.questionId, points: 100 };
         const ok = isAnswerCorrect(qInfo, r.value);
         return {
+          responseId: r.id,
           timestamp: new Date(r.timestamp || Date.now()).toISOString(),
           sessionCode: state.sessionCode || "DEMO",
           studentId: r.studentId,
