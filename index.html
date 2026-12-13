@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EE EAC Quiz 2027</title>
+  <title>ClassPulse — Live Classroom Quiz</title>
 
   <!-- ===================================================================== -->
   <!-- FIREBASE CONFIG (eac-quiz-4c9b3)                                      -->
@@ -43,8 +43,8 @@
   <div id="landingView" class="min-h-screen flex flex-col items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8 fade-in">
       <div class="flex items-center justify-center gap-2.5 mb-2">
-        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-xl shadow-sm">EE</div>
-        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">EAC Quiz</h1>
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-xl shadow-sm">C</div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">ClassPulse Quiz</h1>
       </div>
       <p class="text-center text-slate-500 text-sm mb-7">Enter your room code and name to join the quiz</p>
 
@@ -162,4 +162,1174 @@
         <div class="max-w-4xl w-full mx-auto">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="flex items-center gap-2">
-              <span id="stageSlideMeta" class="text-xs font-bold uppercase tracking-wider
+              <span id="stageSlideMeta" class="text-xs font-bold uppercase tracking-wider text-indigo-600">Question 1 of 3</span>
+              <span id="stagePhaseBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-indigo-100 text-indigo-700">Voting Open</span>
+            </div>
+            <span id="stageResponseCount" class="text-sm font-semibold text-slate-500">0 responses</span>
+          </div>
+          <h2 id="stageQuestionPrompt" class="text-2xl lg:text-4xl font-extrabold text-slate-900 mb-6 leading-tight">Loading...</h2>
+
+          <!-- Visualization / Leaderboard Container -->
+          <div id="stageViz" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 lg:p-8 min-h-[340px]"></div>
+        </div>
+
+        <!-- Bottom Presentation Controls -->
+        <div class="max-w-4xl w-full mx-auto mt-8 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="prevSlideBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-sm font-semibold cursor-pointer">← Prev</button>
+            <button id="nextSlideBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-sm font-semibold cursor-pointer">Next →</button>
+          </div>
+
+          <!-- Quiz Phase Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="phaseVotingBtn" class="px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold cursor-pointer">
+              1. Voting
+            </button>
+            <button id="phaseRevealBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+              2. Reveal Answer
+            </button>
+            <button id="phaseLeaderboardBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold cursor-pointer">
+              3. Show Leaderboard
+            </button>
+            <button id="toggleNamesBtn" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold cursor-pointer">
+              Names Hidden
+            </button>
+            <button id="clearSlideResponsesBtn" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">
+              Reset Votes
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: ADD QUESTION                                                   -->
+  <!-- ===================================================================== -->
+  <div id="questionModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Add Quiz Question</h3>
+        <button data-close="questionModal" class="text-slate-400 hover:text-slate-700 text-xl cursor-pointer">&times;</button>
+      </div>
+      <form id="questionForm" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Question Type</label>
+            <select id="qTypeInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="mcq">Multiple Choice</option>
+              <option value="text">Short Answer (Text)</option>
+              <option value="wordcloud">Word Cloud</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Points</label>
+            <input id="qPointsInput" type="number" min="0" step="10" value="100"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Question Prompt</label>
+          <input id="qPromptInput" type="text" required placeholder="e.g. Which algorithm is used for classification?"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="mcqOptionsWrap">
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Options (one per line)</label>
+          <textarea id="qOptionsInput" rows="4" placeholder="Logistic Regression&#10;K-Means&#10;PCA&#10;Linear Regression"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Correct Answer (must match option or text)</label>
+          <input id="qCorrectInput" type="text" placeholder="e.g. Logistic Regression (leave blank if ungraded)"
+            class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="questionModal" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">Save Question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: RESPONSES LOG                                                  -->
+  <!-- ===================================================================== -->
+  <div id="logModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-5xl w-full max-h-[85vh] flex flex-col p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-bold">Responses Log</h3>
+          <p id="logSummary" class="text-xs text-slate-500">0 total responses</p>
+        </div>
+        <button data-close="logModal" class="text-slate-400 hover:text-slate-700 text-xl cursor-pointer">&times;</button>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-4">
+        <input id="logSearchInput" type="text" placeholder="Search by student name, question, or response..."
+          class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button id="downloadCsvBtn" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+          Download CSV
+        </button>
+      </div>
+      <div class="overflow-auto flex-1 border border-slate-200 rounded-xl">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
+            <tr>
+              <th class="px-4 py-2.5">Time</th>
+              <th class="px-4 py-2.5">Student Name</th>
+              <th class="px-4 py-2.5">Question</th>
+              <th class="px-4 py-2.5">Response</th>
+              <th class="px-4 py-2.5">Result</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: GOOGLE SHEETS SYNC                                             -->
+  <!-- ===================================================================== -->
+  <div id="sheetsModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Google Sheets Recording</h3>
+        <button data-close="sheetsModal" class="text-slate-400 hover:text-slate-700 text-xl cursor-pointer">&times;</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Google Apps Script Web App URL</label>
+          <input id="sheetsUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-green-600" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <label class="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <input id="autoSyncToggle" type="checkbox" class="w-4 h-4 accent-green-600" />
+            <span>Auto-Sync every 10s &amp; when revealing answers</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button id="syncNowBtn" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold cursor-pointer">
+              Test / Sync All Now
+            </button>
+            <button id="sheetsCsvBtn" class="px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold cursor-pointer">
+              Download CSV
+            </button>
+          </div>
+        </div>
+        <p id="sheetsSyncStatus" class="text-xs text-slate-500"></p>
+
+        <div class="pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Apps Script Code (Extensions → Apps Script)</span>
+            <button id="copyScriptBtn" class="px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">
+              Copy Script
+            </button>
+          </div>
+          <pre id="appsScriptCode" class="bg-slate-900 text-slate-100 p-3.5 rounded-xl text-xs overflow-x-auto leading-relaxed"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, onSnapshot, collection, deleteDoc, getDocs
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // -----------------------------------------------------------------------
+    // 1. Firebase Initialization
+    // -----------------------------------------------------------------------
+    function resolveFirebaseConfig() {
+      const custom = window.CUSTOM_FIREBASE_CONFIG;
+      const isCustomValid = custom && custom.apiKey && !String(custom.apiKey).startsWith("PASTE_YOUR_");
+      if (isCustomValid) return { config: custom, mode: "custom" };
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        try { return { config: JSON.parse(__firebase_config), mode: "preview" }; } catch {}
+      }
+      return { config: null, mode: "demo-only" };
+    }
+
+    const { config: fbConfig } = resolveFirebaseConfig();
+    let db = null;
+    let authReady = Promise.resolve(false);
+
+    if (fbConfig) {
+      const app = initializeApp(fbConfig);
+      const auth = getAuth(app);
+      db = getFirestore(app);
+      authReady = signInAnonymously(auth).then(() => true).catch((err) => {
+        console.error("Firebase Auth error:", err);
+        return false;
+      });
+    } else {
+      document.getElementById("configWarning").classList.remove("hidden");
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Default Quiz Questions & State
+    // -----------------------------------------------------------------------
+    const DEFAULT_QUESTIONS = [
+      {
+        id: "q1",
+        type: "mcq",
+        prompt: "Which of the following is a supervised learning algorithm?",
+        options: ["Linear Regression", "K-Means Clustering", "PCA", "Apriori"],
+        correctAnswer: "Linear Regression",
+        points: 100
+      },
+      {
+        id: "q2",
+        type: "mcq",
+        prompt: "What is the primary purpose of a validation dataset?",
+        options: [
+          "To tune hyperparameters and prevent overfitting",
+          "To replace the training dataset",
+          "To store raw uncleaned data",
+          "To increase model training speed"
+        ],
+        correctAnswer: "To tune hyperparameters and prevent overfitting",
+        points: 100
+      },
+      {
+        id: "q3",
+        type: "text",
+        prompt: "What Python library is most commonly used for DataFrames? (1 word)",
+        options: [],
+        correctAnswer: "pandas",
+        points: 100
+      }
+    ];
+
+    const state = {
+      role: null,
+      sessionCode: null,
+      sessionData: {
+        activeIndex: 0,
+        phase: "voting", // 'voting' | 'reveal' | 'leaderboard'
+        questions: structuredClone(DEFAULT_QUESTIONS),
+        leaderboard: [],
+        scoresByStudent: {}
+      },
+      responses: [],
+      showNames: false,
+      studentId: null,
+      studentName: "",
+      submittedByQuestion: {},
+      unsubSession: null,
+      unsubResponses: null,
+      autoSyncTimer: null,
+      lastSyncedCount: 0
+    };
+
+    // -----------------------------------------------------------------------
+    // 3. Google Apps Script Template (Includes Correct & Points)
+    // -----------------------------------------------------------------------
+    const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var payload = JSON.parse(e.postData.contents);
+    var rows = payload.rows || [];
+
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        "Timestamp", "Session Code", "Student ID", "Student Name",
+        "Question #", "Question", "Response", "Correct?", "Points", "Dedup Key"
+      ]);
+    }
+
+    var existingKeys = {};
+    var lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      var keyRange = sheet.getRange(2, 10, lastRow - 1, 1).getValues();
+      for (var i = 0; i < keyRange.length; i++) {
+        existingKeys[keyRange[i][0]] = i + 2;
+      }
+    }
+
+    var newRows = [];
+    rows.forEach(function(r) {
+      var key = r.sessionCode + "_" + r.studentId + "_" + r.questionNumber;
+      var rowData = [
+        r.timestamp, r.sessionCode, r.studentId, r.studentName,
+        r.questionNumber, r.questionPrompt, r.response, r.isCorrect, r.pointsEarned, key
+      ];
+      if (existingKeys[key]) {
+        sheet.getRange(existingKeys[key], 1, 1, 10).setValues([rowData]);
+      } else {
+        newRows.push(rowData);
+        existingKeys[key] = true;
+      }
+    });
+
+    if (newRows.length > 0) {
+      sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, 10).setValues(newRows);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "ok", written: newRows.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+    document.getElementById("appsScriptCode").textContent = APPS_SCRIPT_TEMPLATE;
+
+    // -----------------------------------------------------------------------
+    // 4. Helpers & Scoring Engine
+    // -----------------------------------------------------------------------
+    const $ = (id) => document.getElementById(id);
+
+    function showView(viewId) {
+      ["landingView", "studentView", "presenterView"].forEach((id) => {
+        $(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function generateRoomCode() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    function getOrCreateStudentId(code) {
+      const key = `classpulse_sid_${code}`;
+      let id = localStorage.getItem(key);
+      if (!id) {
+        id = "stu_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        localStorage.setItem(key, id);
+      }
+      return id;
+    }
+
+    function loadSubmittedMap(code) {
+      try { return JSON.parse(localStorage.getItem(`classpulse_submitted_${code}`) || "{}"); }
+      catch { return {}; }
+    }
+
+    function saveSubmittedMap(code, map) {
+      localStorage.setItem(`classpulse_submitted_${code}`, JSON.stringify(map));
+    }
+
+    function isAnswerCorrect(question, value) {
+      if (!question || !question.correctAnswer) return false;
+      return String(value || "").trim().toLowerCase() === String(question.correctAnswer).trim().toLowerCase();
+    }
+
+    function computeLeaderboard() {
+      const qMap = {};
+      state.sessionData.questions.forEach((q) => (qMap[q.id] = q));
+
+      const byStudent = {};
+      state.responses.forEach((r) => {
+        if (!byStudent[r.studentId]) {
+          byStudent[r.studentId] = {
+            studentId: r.studentId,
+            studentName: r.studentName || "Anonymous",
+            score: 0,
+            correctCount: 0,
+            totalAnswered: 0,
+            lastTime: 0
+          };
+        }
+        const entry = byStudent[r.studentId];
+        entry.studentName = r.studentName || entry.studentName;
+        entry.totalAnswered += 1;
+        entry.lastTime = Math.max(entry.lastTime, r.timestamp || 0);
+
+        const q = qMap[r.questionId];
+        if (q && isAnswerCorrect(q, r.value)) {
+          entry.score += Number(q.points || 100);
+          entry.correctCount += 1;
+        }
+      });
+
+      const ranked = Object.values(byStudent).sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+        return a.lastTime - b.lastTime;
+      });
+
+      const scoresByStudent = {};
+      ranked.forEach((item, idx) => {
+        scoresByStudent[item.studentId] = {
+          score: item.score,
+          rank: idx + 1,
+          correctCount: item.correctCount
+        };
+      });
+
+      return {
+        top10: ranked.slice(0, 10),
+        scoresByStudent,
+        totalPlayers: ranked.length
+      };
+    }
+
+    function sessionDocRef(code) {
+      return doc(db, "classpulse_sessions", code);
+    }
+
+    function responsesColRef(code) {
+      return collection(db, "classpulse_sessions", code, "responses");
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Presenter Mode
+    // -----------------------------------------------------------------------
+    async function launchPresenter() {
+      state.role = "presenter";
+      state.sessionCode = generateRoomCode();
+      state.sessionData = {
+        activeIndex: 0,
+        phase: "voting",
+        questions: structuredClone(DEFAULT_QUESTIONS),
+        leaderboard: [],
+        scoresByStudent: {},
+        createdAt: Date.now()
+      };
+      state.responses = [];
+
+      $("presenterCode").textContent = state.sessionCode;
+      showView("presenterView");
+      renderPresenter();
+
+      if (db) {
+        await authReady;
+        await setDoc(sessionDocRef(state.sessionCode), state.sessionData);
+        state.unsubResponses = onSnapshot(responsesColRef(state.sessionCode), (snap) => {
+          state.responses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderPresenter();
+        });
+      }
+    }
+
+    async function saveSessionMeta() {
+      renderPresenter();
+      if (db && state.sessionCode) {
+        await authReady;
+        await setDoc(sessionDocRef(state.sessionCode), state.sessionData, { merge: true });
+      }
+    }
+
+    function setPhase(newPhase) {
+      state.sessionData.phase = newPhase;
+      if (newPhase === "reveal" || newPhase === "leaderboard") {
+        const lb = computeLeaderboard();
+        state.sessionData.leaderboard = lb.top10;
+        state.sessionData.scoresByStudent = lb.scoresByStudent;
+        if (newPhase === "reveal" && $("autoSyncToggle").checked) {
+          syncToGoogleSheets(true);
+        }
+      }
+      saveSessionMeta();
+    }
+
+    function renderPresenter() {
+      const { questions, activeIndex, phase } = state.sessionData;
+      const q = questions[activeIndex] || questions[0];
+      if (!q) return;
+
+      const uniqueStudents = new Set(state.responses.map((r) => r.studentId)).size;
+      $("uniqueStudentsBadge").textContent = `${uniqueStudents} Student${uniqueStudents === 1 ? "" : "s"}`;
+
+      // Sidebar
+      const slidesEl = $("slidesList");
+      slidesEl.innerHTML = questions.map((item, idx) => {
+        const count = state.responses.filter((r) => r.questionId === item.id).length;
+        const activeCls = idx === activeIndex
+          ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600"
+          : "border-slate-200 hover:bg-slate-50";
+        return `
+          <div data-slide-idx="${idx}" class="p-3 rounded-xl border ${activeCls} cursor-pointer transition">
+            <div class="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500 mb-1">
+              <span>Q${idx + 1} • ${item.points || 100} pts</span>
+              <span>${count} votes</span>
+            </div>
+            <div class="text-xs font-semibold text-slate-800 line-clamp-2">${escapeHtml(item.prompt)}</div>
+          </div>`;
+      }).join("");
+
+      slidesEl.querySelectorAll("[data-slide-idx]").forEach((el) => {
+        el.onclick = () => {
+          state.sessionData.activeIndex = Number(el.dataset.slideIdx);
+          state.sessionData.phase = "voting";
+          saveSessionMeta();
+        };
+      });
+
+      // Stage Header
+      const qResponses = state.responses.filter((r) => r.questionId === q.id);
+      $("stageSlideMeta").textContent = `Question ${activeIndex + 1} of ${questions.length} • ${q.points || 100} pts`;
+      $("stageResponseCount").textContent = `${qResponses.length} response${qResponses.length === 1 ? "" : "s"}`;
+
+      const phaseBadge = $("stagePhaseBadge");
+      if (phase === "voting") {
+        phaseBadge.textContent = "Voting Open";
+        phaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-indigo-100 text-indigo-700";
+        $("stageQuestionPrompt").textContent = q.prompt;
+      } else if (phase === "reveal") {
+        phaseBadge.textContent = "Answer Revealed";
+        phaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-emerald-100 text-emerald-700";
+        $("stageQuestionPrompt").textContent = q.prompt;
+      } else {
+        phaseBadge.textContent = "Leaderboard";
+        phaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-amber-100 text-amber-800";
+        $("stageQuestionPrompt").textContent = `Leaderboard after Question ${activeIndex + 1}`;
+      }
+
+      // Highlight active phase button
+      $("phaseVotingBtn").className = phase === "voting"
+        ? "px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer ring-2 ring-indigo-300"
+        : "px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold cursor-pointer";
+      $("phaseRevealBtn").className = phase === "reveal"
+        ? "px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer ring-2 ring-emerald-300"
+        : "px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer";
+      $("phaseLeaderboardBtn").className = phase === "leaderboard"
+        ? "px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-semibold cursor-pointer ring-2 ring-amber-300"
+        : "px-4 py-2 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold cursor-pointer";
+
+      $("toggleNamesBtn").textContent = state.showNames ? "Names Visible" : "Names Hidden";
+      $("toggleNamesBtn").className = state.showNames
+        ? "px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
+        : "px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold cursor-pointer";
+
+      // Stage Content
+      const viz = $("stageViz");
+      if (phase === "leaderboard") {
+        renderLeaderboardViz(viz);
+      } else if (q.type === "mcq") {
+        renderMcqViz(viz, q, qResponses, phase === "reveal");
+      } else {
+        renderTextQuizViz(viz, q, qResponses, phase === "reveal");
+      }
+    }
+
+    function renderMcqViz(container, q, responses, isRevealed) {
+      const total = responses.length;
+      const counts = {};
+      q.options.forEach((opt) => (counts[opt] = []));
+      responses.forEach((r) => {
+        if (counts[r.value]) counts[r.value].push(r.studentName);
+      });
+
+      const correctCount = responses.filter((r) => isAnswerCorrect(q, r.value)).length;
+      const bannerHtml = isRevealed && q.correctAnswer
+        ? `<div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+             <div>
+               <div class="text-xs font-bold uppercase text-emerald-700">Correct Answer</div>
+               <div class="text-lg font-extrabold text-emerald-900">✓ ${escapeHtml(q.correctAnswer)}</div>
+             </div>
+             <div class="text-right">
+               <div class="text-2xl font-extrabold text-emerald-700">${total ? Math.round((correctCount / total) * 100) : 0}%</div>
+               <div class="text-xs text-emerald-700">${correctCount} of ${total} correct</div>
+             </div>
+           </div>`
+        : "";
+
+      const colors = ["bg-indigo-600", "bg-sky-500", "bg-violet-500", "bg-amber-500", "bg-rose-500"];
+      container.innerHTML = bannerHtml + `<div class="space-y-4">` + q.options.map((opt, i) => {
+        const voters = counts[opt] || [];
+        const pct = total ? Math.round((voters.length / total) * 100) : 0;
+        const isCorrect = isAnswerCorrect(q, opt);
+
+        let barColor = colors[i % colors.length];
+        let rowOpacity = "";
+        let badge = "";
+        if (isRevealed && q.correctAnswer) {
+          if (isCorrect) {
+            barColor = "bg-emerald-500";
+            badge = `<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">✓ Correct</span>`;
+          } else {
+            barColor = "bg-slate-300";
+            rowOpacity = "opacity-60";
+          }
+        }
+
+        const namesHtml = state.showNames && voters.length
+          ? `<div class="mt-1 text-xs text-slate-500 truncate">${escapeHtml(voters.slice(0, 12).join(", "))}${voters.length > 12 ? ` +${voters.length - 12} more` : ""}</div>`
+          : "";
+
+        return `
+          <div class="${rowOpacity} transition">
+            <div class="flex justify-between items-center text-sm font-semibold mb-1.5">
+              <span class="text-slate-800 flex items-center">${escapeHtml(opt)}${badge}</span>
+              <span class="text-slate-600">${voters.length} (${pct}%)</span>
+            </div>
+            <div class="w-full h-9 bg-slate-100 rounded-xl overflow-hidden">
+              <div class="h-full ${barColor} bar-fill rounded-xl" style="width:${pct}%"></div>
+            </div>
+            ${namesHtml}
+          </div>`;
+      }).join("") + `</div>`;
+    }
+
+    function renderTextQuizViz(container, q, responses, isRevealed) {
+      const correctCount = responses.filter((r) => isAnswerCorrect(q, r.value)).length;
+      const bannerHtml = isRevealed && q.correctAnswer
+        ? `<div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+             <div>
+               <div class="text-xs font-bold uppercase text-emerald-700">Correct Answer</div>
+               <div class="text-lg font-extrabold text-emerald-900">✓ ${escapeHtml(q.correctAnswer)}</div>
+             </div>
+             <div class="text-right">
+               <div class="text-2xl font-extrabold text-emerald-700">${responses.length ? Math.round((correctCount / responses.length) * 100) : 0}%</div>
+               <div class="text-xs text-emerald-700">${correctCount} of ${responses.length} correct</div>
+             </div>
+           </div>`
+        : "";
+
+      if (!responses.length) {
+        container.innerHTML = bannerHtml + `<div class="h-48 flex items-center justify-center text-slate-400 text-sm">Waiting for student answers...</div>`;
+        return;
+      }
+
+      const sorted = [...responses].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      container.innerHTML = bannerHtml + `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[360px] overflow-y-auto pr-1">` +
+        sorted.map((r) => {
+          const ok = isAnswerCorrect(q, r.value);
+          const cardCls = isRevealed && q.correctAnswer
+            ? (ok ? "bg-emerald-50 border-emerald-300" : "bg-slate-50 border-slate-200 opacity-70")
+            : "bg-slate-50 border-slate-200";
+          return `
+            <div class="p-4 rounded-xl border ${cardCls}">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-sm font-semibold text-slate-800">${escapeHtml(r.value)}</p>
+                ${isRevealed && q.correctAnswer ? (ok ? `<span class="text-emerald-600 font-bold text-xs">✓</span>` : `<span class="text-rose-500 font-bold text-xs">✕</span>`) : ""}
+              </div>
+              <div class="mt-2 text-[11px] font-semibold text-slate-400">
+                ${state.showNames ? escapeHtml(r.studentName) : "Student"}
+              </div>
+            </div>`;
+        }).join("") + `</div>`;
+    }
+
+    function renderLeaderboardViz(container) {
+      const { top10, totalPlayers } = computeLeaderboard();
+      if (!top10.length) {
+        container.innerHTML = `<div class="h-64 flex items-center justify-center text-slate-400 text-sm">No scores recorded yet.</div>`;
+        return;
+      }
+
+      const medals = ["🥇", "🥈", "🥉"];
+      const maxScore = Math.max(top10[0].score, 1);
+
+      container.innerHTML = `
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500">Top ${top10.length} of ${totalPlayers} Students</h3>
+          <span class="text-xs font-semibold text-amber-600">Cumulative Quiz Score</span>
+        </div>
+        <div class="space-y-3">
+          ${top10.map((p, idx) => {
+            const pct = Math.max(8, Math.round((p.score / maxScore) * 100));
+            const rankBadge = idx < 3
+              ? `<span class="text-2xl w-9 text-center">${medals[idx]}</span>`
+              : `<span class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold text-sm flex items-center justify-center">#${idx + 1}</span>`;
+            const rowBg = idx === 0 ? "bg-amber-50 border-amber-300" : "bg-white border-slate-200";
+            return `
+              <div class="p-3 rounded-xl border ${rowBg} flex items-center gap-3 fade-in">
+                ${rankBadge}
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold text-slate-900 truncate">${escapeHtml(p.studentName)}</span>
+                    <span class="font-extrabold text-indigo-700 text-sm">${p.score} pts</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full ${idx === 0 ? "bg-amber-500" : "bg-indigo-600"} rounded-full" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. Student Mode (One-time locked submission + Reveal + Rank)
+    // -----------------------------------------------------------------------
+    async function joinAsStudent(code, name) {
+      const cleanCode = code.trim();
+      const cleanName = name.trim();
+      $("joinError").classList.add("hidden");
+
+      if (!/^\d{6}$/.test(cleanCode)) {
+        $("joinError").textContent = "Please enter a valid 6-digit room code.";
+        $("joinError").classList.remove("hidden");
+        return;
+      }
+      if (!cleanName) {
+        $("joinError").textContent = "Please enter your name.";
+        $("joinError").classList.remove("hidden");
+        return;
+      }
+      if (!db) {
+        $("joinError").textContent = "Firebase is not configured yet.";
+        $("joinError").classList.remove("hidden");
+        return;
+      }
+
+      $("joinBtn").disabled = true;
+      $("joinBtn").textContent = "Joining...";
+
+      try {
+        await authReady;
+        const snap = await getDoc(sessionDocRef(cleanCode));
+        if (!snap.exists()) {
+          $("joinError").textContent = "Room not found. Double-check the 6-digit code.";
+          $("joinError").classList.remove("hidden");
+          return;
+        }
+
+        state.role = "student";
+        state.sessionCode = cleanCode;
+        state.studentId = getOrCreateStudentId(cleanCode);
+        state.studentName = cleanName;
+        state.submittedByQuestion = loadSubmittedMap(cleanCode);
+        localStorage.setItem(`classpulse_name_${cleanCode}`, cleanName);
+
+        $("studentRoomBadge").textContent = cleanCode;
+        $("studentNameBadge").textContent = cleanName;
+        showView("studentView");
+
+        state.unsubSession = onSnapshot(sessionDocRef(cleanCode), (docSnap) => {
+          if (!docSnap.exists()) return;
+          state.sessionData = docSnap.data();
+          renderStudentSlide();
+        });
+      } catch (err) {
+        console.error(err);
+        $("joinError").textContent = "Could not connect to session. Check Firebase rules/config.";
+        $("joinError").classList.remove("hidden");
+      } finally {
+        $("joinBtn").disabled = false;
+        $("joinBtn").textContent = "Join Quiz";
+      }
+    }
+
+    function renderStudentSlide() {
+      const { questions, activeIndex, phase = "voting", scoresByStudent = {} } = state.sessionData;
+      const q = questions[activeIndex];
+      if (!q) return;
+
+      // Update student's score badge in header
+      const myStats = scoresByStudent[state.studentId];
+      if (myStats) {
+        $("studentScoreBadge").textContent = `${myStats.score} pts`;
+      }
+
+      const inputArea = $("studentInputArea");
+      const statusArea = $("studentStatusArea");
+      const myAnswer = state.submittedByQuestion[q.id];
+
+      // PHASE 3: LEADERBOARD
+      if (phase === "leaderboard") {
+        $("studentQCounter").textContent = `Leaderboard`;
+        $("studentQType").textContent = `After Q${activeIndex + 1}`;
+        $("studentQPrompt").textContent = "Current Standings";
+        inputArea.innerHTML = "";
+        statusArea.className = "mt-2 p-6 rounded-2xl text-center bg-amber-50 border border-amber-200";
+        if (myStats) {
+          statusArea.innerHTML = `
+            <div class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">Your Current Rank</div>
+            <div class="text-5xl font-extrabold text-amber-600 mb-2">#${myStats.rank}</div>
+            <div class="text-lg font-bold text-slate-900">${myStats.score} points</div>
+            <div class="text-xs text-slate-500 mt-1">${myStats.correctCount} correct answer${myStats.correctCount === 1 ? "" : "s"} so far</div>`;
+        } else {
+          statusArea.innerHTML = `
+            <div class="text-base font-bold text-slate-800 mb-1">Check the main screen for the Top 10!</div>
+            <div class="text-xs text-slate-500">Answer the next question to climb the leaderboard.</div>`;
+        }
+        return;
+      }
+
+      const typeLabel = q.type === "mcq" ? "Multiple Choice" : q.type === "wordcloud" ? "Word Cloud" : "Short Answer";
+      $("studentQCounter").textContent = `Question ${activeIndex + 1} of ${questions.length} • ${q.points || 100} pts`;
+      $("studentQType").textContent = typeLabel;
+      $("studentQPrompt").textContent = q.prompt;
+
+      // PHASE 2: REVEAL ANSWER
+      if (phase === "reveal") {
+        inputArea.innerHTML = "";
+        const correct = myAnswer && isAnswerCorrect(q, myAnswer);
+        if (!q.correctAnswer) {
+          statusArea.className = "mt-4 p-5 rounded-xl text-center bg-slate-100 text-slate-800 border border-slate-200";
+          statusArea.innerHTML = `<div class="font-bold">Voting closed for this question.</div>`;
+        } else if (correct) {
+          statusArea.className = "mt-4 p-5 rounded-xl text-center bg-emerald-50 text-emerald-900 border border-emerald-300";
+          statusArea.innerHTML = `
+            <div class="text-3xl mb-1">🎉</div>
+            <div class="font-extrabold text-lg text-emerald-700">Correct! +${q.points || 100} pts</div>
+            <div class="text-xs text-emerald-800 mt-1">Your answer: "${escapeHtml(myAnswer)}"</div>`;
+        } else {
+          statusArea.className = "mt-4 p-5 rounded-xl text-center bg-rose-50 text-rose-900 border border-rose-200";
+          statusArea.innerHTML = `
+            <div class="font-extrabold text-lg text-rose-700">${myAnswer ? "Not quite!" : "Time's up!"}</div>
+            ${myAnswer ? `<div class="text-xs text-rose-700 mt-1">Your answer: "${escapeHtml(myAnswer)}"</div>` : ""}
+            <div class="mt-3 p-2.5 rounded-lg bg-white border border-emerald-200 text-emerald-800 text-sm font-bold">
+              Correct Answer: ${escapeHtml(q.correctAnswer)}
+            </div>`;
+        }
+        return;
+      }
+
+      // PHASE 1: VOTING
+      if (myAnswer) {
+        inputArea.innerHTML = "";
+        statusArea.className = "mt-4 p-5 rounded-xl text-center text-sm font-medium bg-indigo-50 text-indigo-900 border border-indigo-200";
+        statusArea.innerHTML = `
+          <div class="font-bold text-base mb-1">Answer Locked In!</div>
+          <div class="text-xs text-indigo-700">Your answer: "${escapeHtml(myAnswer)}"</div>
+          <div class="text-xs text-slate-500 mt-2">Waiting for the presenter to reveal the correct answer...</div>`;
+        return;
+      }
+
+      statusArea.className = "hidden";
+
+      if (q.type === "mcq") {
+        inputArea.innerHTML = q.options.map((opt) => `
+          <button data-opt="${escapeHtml(opt)}" class="w-full text-left px-4 py-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-600 hover:bg-indigo-50 font-semibold text-slate-800 transition cursor-pointer">
+            ${escapeHtml(opt)}
+          </button>`).join("");
+        inputArea.querySelectorAll("[data-opt]").forEach((btn) => {
+          btn.onclick = () => submitStudentResponse(q, activeIndex, btn.dataset.opt);
+        });
+      } else {
+        inputArea.innerHTML = `
+          <input id="shortAnswerInput" type="text" maxlength="100" placeholder="Type your answer..."
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          <button id="submitTextBtn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">Submit Answer</button>`;
+        $("submitTextBtn").onclick = () => {
+          const val = $("shortAnswerInput").value.trim();
+          if (val) submitStudentResponse(q, activeIndex, val);
+        };
+      }
+    }
+
+    async function submitStudentResponse(q, qIndex, value) {
+      if (state.submittedByQuestion[q.id]) return;
+
+      const docId = `${q.id}_${state.studentId}`;
+      const payload = {
+        questionId: q.id,
+        questionIndex: qIndex,
+        studentId: state.studentId,
+        studentName: state.studentName,
+        value,
+        timestamp: Date.now()
+      };
+
+      state.submittedByQuestion[q.id] = value;
+      saveSubmittedMap(state.sessionCode, state.submittedByQuestion);
+      renderStudentSlide();
+
+      if (db && state.sessionCode) {
+        await authReady;
+        await setDoc(doc(db, "classpulse_sessions", state.sessionCode, "responses", docId), payload);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. Demo Data Generator
+    // -----------------------------------------------------------------------
+    async function addDemoResponses() {
+      const demoNames = [
+        "Aina Sofea", "Daniel Tan", "Priya Nair", "Hafiz Rahman", "Mei Ling",
+        "Arjun Kumar", "Nurul Izzah", "Jason Lim", "Siti Aisyah", "Kevin Chong",
+        "Farah Nadia", "Liam O'Connor"
+      ];
+      const { questions, activeIndex } = state.sessionData;
+      const q = questions[activeIndex];
+      if (!q) return;
+
+      for (let i = 0; i < demoNames.length; i++) {
+        const sid = `demo_${i + 1}`;
+        let val = "";
+        if (q.type === "mcq") {
+          // Make ~60% pick the correct answer for realistic leaderboard testing
+          val = (Math.random() < 0.6 && q.correctAnswer)
+            ? q.correctAnswer
+            : q.options[Math.floor(Math.random() * q.options.length)];
+        } else {
+          val = (Math.random() < 0.6 && q.correctAnswer) ? q.correctAnswer : "numpy";
+        }
+
+        const record = {
+          id: `${q.id}_${sid}`,
+          questionId: q.id,
+          questionIndex: activeIndex,
+          studentId: sid,
+          studentName: demoNames[i],
+          value: val,
+          timestamp: Date.now() - Math.floor(Math.random() * 45000)
+        };
+
+        if (db && state.sessionCode) {
+          await setDoc(doc(db, "classpulse_sessions", state.sessionCode, "responses", record.id), record);
+        } else {
+          const idx = state.responses.findIndex((r) => r.id === record.id);
+          if (idx >= 0) state.responses[idx] = record;
+          else state.responses.push(record);
+        }
+      }
+      renderPresenter();
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. Responses Log, CSV Export & Google Sheets Sync
+    // -----------------------------------------------------------------------
+    function buildExportRows() {
+      const qMap = {};
+      state.sessionData.questions.forEach((q, idx) => {
+        qMap[q.id] = { num: idx + 1, ...q };
+      });
+      return state.responses.map((r) => {
+        const qInfo = qMap[r.questionId] || { num: (r.questionIndex ?? 0) + 1, prompt: r.questionId, points: 100 };
+        const ok = isAnswerCorrect(qInfo, r.value);
+        return {
+          timestamp: new Date(r.timestamp || Date.now()).toISOString(),
+          sessionCode: state.sessionCode || "DEMO",
+          studentId: r.studentId,
+          studentName: r.studentName || "Anonymous",
+          questionNumber: qInfo.num,
+          questionPrompt: qInfo.prompt,
+          response: r.value,
+          isCorrect: qInfo.correctAnswer ? (ok ? "Yes" : "No") : "N/A",
+          pointsEarned: ok ? Number(qInfo.points || 100) : 0
+        };
+      });
+    }
+
+    function renderLogTable() {
+      const query = $("logSearchInput").value.trim().toLowerCase();
+      const rows = buildExportRows().filter((r) => {
+        if (!query) return true;
+        return (
+          r.studentName.toLowerCase().includes(query) ||
+          r.questionPrompt.toLowerCase().includes(query) ||
+          String(r.response).toLowerCase().includes(query)
+        );
+      });
+      const uniqueCount = new Set(state.responses.map((r) => r.studentId)).size;
+      $("logSummary").textContent = `${rows.length} shown • ${state.responses.length} total responses from ${uniqueCount} unique students`;
+
+      $("logTableBody").innerHTML = rows.length
+        ? rows.map((r) => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap">${new Date(r.timestamp).toLocaleTimeString()}</td>
+              <td class="px-4 py-2.5 font-semibold text-slate-800">${escapeHtml(r.studentName)}</td>
+              <td class="px-4 py-2.5 text-slate-600 text-xs">Q${r.questionNumber}: ${escapeHtml(r.questionPrompt)}</td>
+              <td class="px-4 py-2.5 text-slate-900">${escapeHtml(r.response)}</td>
+              <td class="px-4 py-2.5 text-xs font-bold ${r.isCorrect === "Yes" ? "text-emerald-600" : r.isCorrect === "No" ? "text-rose-600" : "text-slate-400"}">
+                ${r.isCorrect === "Yes" ? `✓ +${r.pointsEarned}` : r.isCorrect === "No" ? "✕ 0" : "—"}
+              </td>
+            </tr>`).join("")
+        : `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">No matching responses yet.</td></tr>`;
+    }
+
+    function downloadCsv() {
+      const rows = buildExportRows();
+      const headers = ["Timestamp", "Session Code", "Student ID", "Student Name", "Question #", "Question", "Response", "Correct?", "Points"];
+      const csvLines = [headers.join(",")].concat(
+        rows.map((r) => [
+          r.timestamp, r.sessionCode, r.studentId, r.studentName,
+          r.questionNumber, r.questionPrompt, r.response, r.isCorrect, r.pointsEarned
+        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+      );
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `classpulse_quiz_${state.sessionCode || "session"}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function syncToGoogleSheets(isAuto = false) {
+      const url = $("sheetsUrlInput").value.trim();
+      if (!url) {
+        if (!isAuto) $("sheetsSyncStatus").textContent = "Please paste your Google Apps Script Web App URL first.";
+        return;
+      }
+      localStorage.setItem("classpulse_sheets_url", url);
+      const rows = buildExportRows();
+      if (!rows.length) {
+        if (!isAuto) $("sheetsSyncStatus").textContent = "No responses to sync yet.";
+        return;
+      }
+      if (isAuto && rows.length === state.lastSyncedCount) return;
+
+      $("sheetsSyncStatus").textContent = `Syncing ${rows.length} responses...`;
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ rows })
+        });
+        state.lastSyncedCount = rows.length;
+        $("sheetsSyncStatus").textContent = `Synced ${rows.length} rows to Google Sheets at ${new Date().toLocaleTimeString()}.`;
+      } catch (err) {
+        console.error(err);
+        $("sheetsSyncStatus").textContent = "Sync failed. Verify your Web App URL and ensure 'Who has access' is set to Anyone.";
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. Event Listeners & URL Mode Check
+    // -----------------------------------------------------------------------
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("presenter") === "true") {
+      $("presenterAccessSection").classList.remove("hidden");
+    }
+
+    $("joinForm").onsubmit = (e) => {
+      e.preventDefault();
+      joinAsStudent($("joinCodeInput").value, $("joinNameInput").value);
+    };
+
+    $("startPresenterBtn").onclick = () => launchPresenter();
+
+    $("copyCodeBtn").onclick = () => {
+      navigator.clipboard.writeText(state.sessionCode || "");
+      $("copyCodeBtn").textContent = "Copied!";
+      setTimeout(() => ($("copyCodeBtn").textContent = "Copy"), 1500);
+    };
+
+    $("prevSlideBtn").onclick = () => {
+      if (state.sessionData.activeIndex > 0) {
+        state.sessionData.activeIndex--;
+        state.sessionData.phase = "voting";
+        saveSessionMeta();
+      }
+    };
+
+    $("nextSlideBtn").onclick = () => {
+      if (state.sessionData.activeIndex < state.sessionData.questions.length - 1) {
+        state.sessionData.activeIndex++;
+        state.sessionData.phase = "voting";
+        saveSessionMeta();
+      }
+    };
+
+    $("phaseVotingBtn").onclick = () => setPhase("voting");
+    $("phaseRevealBtn").onclick = () => setPhase("reveal");
+    $("phaseLeaderboardBtn").onclick = () => setPhase("leaderboard");
+
+    $("toggleNamesBtn").onclick = () => {
+      state.showNames = !state.showNames;
+      renderPresenter();
+    };
+
+    $("clearSlideResponsesBtn").onclick = async () => {
+      const q = state.sessionData.questions[state.sessionData.activeIndex];
+      if (!q || !confirm("Clear all responses for this question?")) return;
+      if (db && state.sessionCode) {
+        const snap = await getDocs(responsesColRef(state.sessionCode));
+        const deletions = snap.docs.filter((d) => d.data().questionId === q.id).map((d) => deleteDoc(d.ref));
+        await Promise.all(deletions);
+      } else {
+        state.responses = state.responses.filter((r) => r.questionId !== q.id);
+        renderPresenter();
+      }
+    };
+
+    $("demoDataBtn").onclick = () => addDemoResponses();
+
+    // Add Question Modal
+    $("addQuestionBtn").onclick = () => $("questionModal").classList.remove("hidden");
+    $("qTypeInput").onchange = () => {
+      $("mcqOptionsWrap").classList.toggle("hidden", $("qTypeInput").value !== "mcq");
+    };
+    $("questionForm").onsubmit = (e) => {
+      e.preventDefault();
+      const type = $("qTypeInput").value;
+      const prompt = $("qPromptInput").value.trim();
+      const points = Number($("qPointsInput").value) || 100;
+      const correctAnswer = $("qCorrectInput").value.trim();
+      const options = type === "mcq"
+        ? $("qOptionsInput").value.split("\n").map((s) => s.trim()).filter(Boolean)
+        : [];
+      if (type === "mcq" && options.length < 2) {
+        alert("Please enter at least 2 options.");
+        return;
+      }
+      state.sessionData.questions.push({
+        id: "q_" + Date.now(),
+        type,
+        prompt,
+        options,
+        correctAnswer,
+        points
+      });
+      state.sessionData.activeIndex = state.sessionData.questions.length - 1;
+      state.sessionData.phase = "voting";
+      $("questionForm").reset();
+      $("qPointsInput").value = 100;
+      $("mcqOptionsWrap").classList.remove("hidden");
+      $("questionModal").classList.add("hidden");
+      saveSessionMeta();
+    };
+
+    // Log Modal
+    $("openLogBtn").onclick = () => {
+      renderLogTable();
+      $("logModal").classList.remove("hidden");
+    };
+    $("logSearchInput").oninput = () => renderLogTable();
+    $("downloadCsvBtn").onclick = () => downloadCsv();
+    $("sheetsCsvBtn").onclick = () => downloadCsv();
+
+    // Sheets Modal
+    $("sheetsUrlInput").value = localStorage.getItem("classpulse_sheets_url") || "";
+    $("openSheetsBtn").onclick = () => $("sheetsModal").classList.remove("hidden");
+    $("syncNowBtn").onclick = () => syncToGoogleSheets(false);
+    $("copyScriptBtn").onclick = () => {
+      navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
+      $("copyScriptBtn").textContent = "Copied!";
+      setTimeout(() => ($("copyScriptBtn").textContent = "Copy Script"), 1500);
+    };
+    $("autoSyncToggle").onchange = () => {
+      const enabled = $("autoSyncToggle").checked;
+      $("autoSyncDot").classList.toggle("hidden", !enabled);
+      if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
+      if (enabled) {
+        state.autoSyncTimer = setInterval(() => syncToGoogleSheets(true), 10000);
+      }
+    };
+
+    // Student Edit Name & Leave
+    $("editNameBtn").onclick = () => {
+      const updated = prompt("Update your display name:", state.studentName);
+      if (updated && updated.trim()) {
+        state.studentName = updated.trim();
+        $("studentNameBadge").textContent = state.studentName;
+        localStorage.setItem(`classpulse_name_${state.sessionCode}`, state.studentName);
+      }
+    };
+
+    function exitToLanding() {
+      if (state.unsubSession) state.unsubSession();
+      if (state.unsubResponses) state.unsubResponses();
+      if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
+      showView("landingView");
+    }
+    $("studentLeaveBtn").onclick = exitToLanding;
+    $("presenterExitBtn").onclick = exitToLanding;
+
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.onclick = () => $(btn.dataset.close).classList.add("hidden");
+    });
+  </script>
+</body>
+</html>
