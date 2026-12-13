@@ -38,7 +38,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- LANDING VIEW                                                          -->
+  <!-- LANDING VIEW (Student-only by default; Presenter button hidden)       -->
   <!-- ===================================================================== -->
   <div id="landingView" class="min-h-screen flex flex-col items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8 fade-in">
@@ -46,7 +46,7 @@
         <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-xl shadow-sm">C</div>
         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">ClassPulse</h1>
       </div>
-      <p class="text-center text-slate-500 text-sm mb-7">Live classroom polling built for 300+ students</p>
+      <p class="text-center text-slate-500 text-sm mb-7">Enter your room code and name to join</p>
 
       <!-- Student Join Form -->
       <form id="joinForm" class="space-y-4">
@@ -67,15 +67,18 @@
         <p id="joinError" class="hidden text-sm text-rose-600 text-center font-medium"></p>
       </form>
 
-      <div class="relative my-7">
-        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-        <div class="relative flex justify-center text-xs uppercase"><span class="bg-white px-3 text-slate-400 font-medium">Or</span></div>
-      </div>
+      <!-- Presenter Section (ONLY visible when URL contains ?presenter=true) -->
+      <div id="presenterAccessSection" class="hidden">
+        <div class="relative my-7">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+          <div class="relative flex justify-center text-xs uppercase"><span class="bg-white px-3 text-slate-400 font-medium">Presenter Mode</span></div>
+        </div>
 
-      <button id="startPresenterBtn"
-        class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition cursor-pointer flex items-center justify-center gap-2">
-        <span>Launch Presenter Dashboard</span>
-      </button>
+        <button id="startPresenterBtn"
+          class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition cursor-pointer flex items-center justify-center gap-2">
+          <span>Launch Presenter Dashboard</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -490,6 +493,18 @@
       return id;
     }
 
+    function loadSubmittedMap(code) {
+      try {
+        return JSON.parse(localStorage.getItem(`classpulse_submitted_${code}`) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveSubmittedMap(code, map) {
+      localStorage.setItem(`classpulse_submitted_${code}`, JSON.stringify(map));
+    }
+
     function sessionDocRef(code) {
       return doc(db, "classpulse_sessions", code);
     }
@@ -668,7 +683,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. Student Mode
+    // 6. Student Mode (One-time locked submission)
     // -----------------------------------------------------------------------
     async function joinAsStudent(code, name) {
       const cleanCode = code.trim();
@@ -708,6 +723,7 @@
         state.sessionCode = cleanCode;
         state.studentId = getOrCreateStudentId(cleanCode);
         state.studentName = cleanName;
+        state.submittedByQuestion = loadSubmittedMap(cleanCode);
         localStorage.setItem(`classpulse_name_${cleanCode}`, cleanName);
 
         $("studentRoomBadge").textContent = cleanCode;
@@ -743,24 +759,20 @@
       const statusArea = $("studentStatusArea");
       const alreadySubmitted = state.submittedByQuestion[q.id];
 
-      if (locked) {
-        inputArea.innerHTML = "";
-        statusArea.className = "mt-4 p-4 rounded-xl text-center text-sm font-medium bg-amber-50 text-amber-800 border border-amber-200";
-        statusArea.textContent = "Voting is currently locked by the presenter. Please wait for the next slide.";
-        return;
-      }
-
       if (alreadySubmitted) {
         inputArea.innerHTML = "";
         statusArea.className = "mt-4 p-5 rounded-xl text-center text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200";
         statusArea.innerHTML = `
           <div class="font-bold text-base mb-1">Response submitted!</div>
-          <div class="text-xs text-emerald-700 mb-3">Your answer: "${escapeHtml(alreadySubmitted)}"</div>
-          <button id="changeAnswerBtn" class="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-semibold cursor-pointer">Change Answer</button>`;
-        $("changeAnswerBtn").onclick = () => {
-          delete state.submittedByQuestion[q.id];
-          renderStudentSlide();
-        };
+          <div class="text-xs text-emerald-700">Your answer: "${escapeHtml(alreadySubmitted)}"</div>
+          <div class="text-xs text-slate-500 mt-2">Answers are final and cannot be changed. Please wait for the next question.</div>`;
+        return;
+      }
+
+      if (locked) {
+        inputArea.innerHTML = "";
+        statusArea.className = "mt-4 p-4 rounded-xl text-center text-sm font-medium bg-amber-50 text-amber-800 border border-amber-200";
+        statusArea.textContent = "Voting is currently locked by the presenter. Please wait for the next slide.";
         return;
       }
 
@@ -796,6 +808,9 @@
     }
 
     async function submitStudentResponse(q, qIndex, value) {
+      // Block duplicate submissions
+      if (state.submittedByQuestion[q.id]) return;
+
       const docId = `${q.id}_${state.studentId}`;
       const payload = {
         questionId: q.id,
@@ -807,6 +822,7 @@
       };
 
       state.submittedByQuestion[q.id] = value;
+      saveSubmittedMap(state.sessionCode, state.submittedByQuestion);
       renderStudentSlide();
 
       if (db && state.sessionCode) {
@@ -962,8 +978,15 @@
     }
 
     // -----------------------------------------------------------------------
-    // 9. Event Listeners
+    // 9. Event Listeners & URL Mode Check
     // -----------------------------------------------------------------------
+    const urlParams = new URLSearchParams(window.location.search);
+    const isPresenterUrl = urlParams.get("presenter") === "true";
+
+    if (isPresenterUrl) {
+      $("presenterAccessSection").classList.remove("hidden");
+    }
+
     $("joinForm").onsubmit = (e) => {
       e.preventDefault();
       joinAsStudent($("joinCodeInput").value, $("joinNameInput").value);
