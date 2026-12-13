@@ -390,30 +390,25 @@
       {
         id: "q1",
         type: "mcq",
-        prompt: "It is compulsory to register to The Institution Of Engineers, Malaysia (IEM) according to the Registration of Engineers Act 1967.",
-        options: ["True", "False"],
-        correctAnswer: "False",
+        prompt: "Which of the following is a supervised learning algorithm?",
+        options: ["Linear Regression", "K-Means Clustering", "PCA", "Apriori"],
+        correctAnswer: "Linear Regression",
         points: 100
       },
       {
         id: "q2",
-        type: "mcq",
-        prompt: "What is the primary purpose of a validation dataset?",
-        options: [
-          "To tune hyperparameters and prevent overfitting",
-          "To replace the training dataset",
-          "To store raw uncleaned data",
-          "To increase model training speed"
-        ],
-        correctAnswer: "To tune hyperparameters and prevent overfitting",
-        points: 100
+        type: "wordcloud",
+        prompt: "In 1–2 words, what comes to mind when you hear 'Machine Learning'?",
+        options: [],
+        correctAnswer: "",
+        points: 0
       },
       {
         id: "q3",
         type: "text",
-        prompt: "How many programme outcomes (POs) that your programme has?",
+        prompt: "What Python library is most commonly used for DataFrames? (1 word)",
         options: [],
-        correctAnswer: "12",
+        correctAnswer: "pandas",
         points: 100
       }
     ];
@@ -622,7 +617,7 @@
 
       $("presenterCode").textContent = state.sessionCode;
       showView("presenterView");
-      setSidebarOpen(false); // Auto-collapsed on launch
+      setSidebarOpen(false);
       renderPresenter();
 
       if (db) {
@@ -674,7 +669,7 @@
         return `
           <div data-slide-idx="${idx}" class="p-3 rounded-xl border ${activeCls} cursor-pointer transition">
             <div class="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500 mb-1">
-              <span>Q${idx + 1} • ${item.points || 100} pts</span>
+              <span>Q${idx + 1} • ${item.type}</span>
               <span>${count} votes</span>
             </div>
             <div class="text-xs font-semibold text-slate-800 line-clamp-2">${escapeHtml(item.prompt)}</div>
@@ -685,14 +680,15 @@
         el.onclick = () => {
           state.sessionData.activeIndex = Number(el.dataset.slideIdx);
           state.sessionData.phase = "voting";
-          setSidebarOpen(false); // Auto-collapse after selecting a slide
+          setSidebarOpen(false);
           saveSessionMeta();
         };
       });
 
       // Stage Header
       const qResponses = state.responses.filter((r) => r.questionId === q.id);
-      $("stageSlideMeta").textContent = `Question ${activeIndex + 1} of ${questions.length} • ${q.points || 100} pts`;
+      const ptsLabel = q.points ? ` • ${q.points} pts` : "";
+      $("stageSlideMeta").textContent = `Question ${activeIndex + 1} of ${questions.length}${ptsLabel}`;
       $("stageResponseCount").textContent = `${qResponses.length} response${qResponses.length === 1 ? "" : "s"}`;
 
       const phaseBadge = $("stagePhaseBadge");
@@ -732,6 +728,8 @@
         renderLeaderboardViz(viz);
       } else if (q.type === "mcq") {
         renderMcqViz(viz, q, qResponses, phase === "reveal");
+      } else if (q.type === "wordcloud") {
+        renderWordCloudViz(viz, q, qResponses, phase === "reveal");
       } else {
         renderTextQuizViz(viz, q, qResponses, phase === "reveal");
       }
@@ -794,6 +792,65 @@
             ${namesHtml}
           </div>`;
       }).join("") + `</div>`;
+    }
+
+    function renderWordCloudViz(container, q, responses, isRevealed) {
+      const correctCount = responses.filter((r) => isAnswerCorrect(q, r.value)).length;
+      const bannerHtml = isRevealed && q.correctAnswer
+        ? `<div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+             <div>
+               <div class="text-xs font-bold uppercase text-emerald-700">Correct Answer</div>
+               <div class="text-lg font-extrabold text-emerald-900">✓ ${escapeHtml(q.correctAnswer)}</div>
+             </div>
+             <div class="text-right">
+               <div class="text-2xl font-extrabold text-emerald-700">${responses.length ? Math.round((correctCount / responses.length) * 100) : 0}%</div>
+               <div class="text-xs text-emerald-700">${correctCount} of ${responses.length} correct</div>
+             </div>
+           </div>`
+        : "";
+
+      if (!responses.length) {
+        container.innerHTML = bannerHtml + `<div class="h-64 flex items-center justify-center text-slate-400 text-sm">Waiting for words from students...</div>`;
+        return;
+      }
+
+      const freq = {};
+      const displayLabel = {};
+      responses.forEach((r) => {
+        const raw = String(r.value || "").trim();
+        if (!raw) return;
+        const key = raw.toLowerCase();
+        freq[key] = (freq[key] || 0) + 1;
+        if (!displayLabel[key]) displayLabel[key] = raw;
+      });
+
+      const entries = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 60);
+      const counts = entries.map((e) => e[1]);
+      const max = Math.max(...counts, 1);
+      const min = Math.min(...counts, 1);
+      const palette = ["text-indigo-600", "text-emerald-600", "text-amber-600", "text-rose-600", "text-sky-600", "text-violet-600"];
+
+      container.innerHTML = bannerHtml + `<div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 py-8">` +
+        entries.map(([key, count], idx) => {
+          const ratio = max === min ? 0.5 : (count - min) / (max - min);
+          const size = Math.round(18 + ratio * 46); // Scales from 18px to 64px
+          const label = displayLabel[key];
+          const ok = isAnswerCorrect(q, label);
+
+          let colorCls = palette[idx % palette.length];
+          let extraCls = "";
+          if (isRevealed && q.correctAnswer) {
+            if (ok) {
+              colorCls = "text-emerald-600";
+              extraCls = "px-3 py-1 rounded-xl bg-emerald-50 ring-2 ring-emerald-400";
+            } else {
+              colorCls = "text-slate-400";
+              extraCls = "opacity-50";
+            }
+          }
+
+          return `<span class="font-extrabold ${colorCls} ${extraCls} leading-tight transition-all duration-300 inline-flex items-baseline gap-1" style="font-size:${size}px" title="${count} response${count === 1 ? "" : "s"}">${escapeHtml(label)}<span class="text-xs font-semibold opacity-60">(${count})</span></span>`;
+        }).join("") + `</div>`;
     }
 
     function renderTextQuizViz(container, q, responses, isRevealed) {
@@ -973,7 +1030,8 @@
       }
 
       const typeLabel = q.type === "mcq" ? "Multiple Choice" : q.type === "wordcloud" ? "Word Cloud" : "Short Answer";
-      $("studentQCounter").textContent = `Question ${activeIndex + 1} of ${questions.length} • ${q.points || 100} pts`;
+      const ptsLabel = q.points ? ` • ${q.points} pts` : "";
+      $("studentQCounter").textContent = `Question ${activeIndex + 1} of ${questions.length}${ptsLabel}`;
       $("studentQType").textContent = typeLabel;
       $("studentQPrompt").textContent = q.prompt;
 
@@ -1009,7 +1067,7 @@
         statusArea.innerHTML = `
           <div class="font-bold text-base mb-1">Answer Locked In!</div>
           <div class="text-xs text-indigo-700">Your answer: "${escapeHtml(myAnswer)}"</div>
-          <div class="text-xs text-slate-500 mt-2">Waiting for the presenter to reveal the correct answer...</div>`;
+          <div class="text-xs text-slate-500 mt-2">Waiting for the presenter to reveal the results...</div>`;
         return;
       }
 
@@ -1024,8 +1082,9 @@
           btn.onclick = () => submitStudentResponse(q, activeIndex, btn.dataset.opt);
         });
       } else {
+        const placeholder = q.type === "wordcloud" ? "Type 1–2 words..." : "Type your answer...";
         inputArea.innerHTML = `
-          <input id="shortAnswerInput" type="text" maxlength="100" placeholder="Type your answer..."
+          <input id="shortAnswerInput" type="text" maxlength="100" placeholder="${placeholder}"
             class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
           <button id="submitTextBtn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">Submit Answer</button>`;
         $("submitTextBtn").onclick = () => {
@@ -1067,6 +1126,14 @@
         "Arjun Kumar", "Nurul Izzah", "Jason Lim", "Siti Aisyah", "Kevin Chong",
         "Farah Nadia", "Liam O'Connor"
       ];
+      // Weighted pool so word cloud clearly shows different font sizes
+      const wcPool = [
+        "Data", "Data", "Data", "Data",
+        "AI", "AI", "AI",
+        "Python", "Python",
+        "Algorithms", "Prediction", "Future"
+      ];
+
       const { questions, activeIndex } = state.sessionData;
       const q = questions[activeIndex];
       if (!q) return;
@@ -1078,6 +1145,8 @@
           val = (Math.random() < 0.6 && q.correctAnswer)
             ? q.correctAnswer
             : q.options[Math.floor(Math.random() * q.options.length)];
+        } else if (q.type === "wordcloud") {
+          val = wcPool[i % wcPool.length];
         } else {
           val = (Math.random() < 0.6 && q.correctAnswer) ? q.correctAnswer : "numpy";
         }
@@ -1285,7 +1354,7 @@
 
     $("demoDataBtn").onclick = () => addDemoResponses();
 
-    // Add Question Modal (auto-collapses sidebar when opened/saved)
+    // Add Question Modal
     $("addQuestionBtn").onclick = () => {
       setSidebarOpen(false);
       $("questionModal").classList.remove("hidden");
@@ -1297,7 +1366,7 @@
       e.preventDefault();
       const type = $("qTypeInput").value;
       const prompt = $("qPromptInput").value.trim();
-      const points = Number($("qPointsInput").value) || 100;
+      const points = Number($("qPointsInput").value) || 0;
       const correctAnswer = $("qCorrectInput").value.trim();
       const options = type === "mcq"
         ? $("qOptionsInput").value.split("\n").map((s) => s.trim()).filter(Boolean)
